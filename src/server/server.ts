@@ -13,7 +13,9 @@ import ssrRouter from "server/ssr-router"
 
 const app = express()
 app.use(compression())
-app.enable("trust proxy")
+// Only the Tailscale-connected public reverse proxy may supply forwarding
+// headers. Trusting arbitrary clients lets them evade per-IP rate limits.
+app.set("trust proxy", (address: string) => address === "100.64.0.2")
 app.use(morgan("common"))
 app.use(express.static("public"))
 app.set("view engine", "ejs")
@@ -27,6 +29,8 @@ app.use(
     name: "session",
     keys: [config.sessionKeys as string],
     secure: !config.isDev,
+    httpOnly: true,
+    sameSite: "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   }),
 )
@@ -51,7 +55,9 @@ if (config.isDev) {
 
 const limiter = rateLimit({
   windowMs: 1 * 60 * 1000,
-  max: 21,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
 })
 
 app.use(limiter)

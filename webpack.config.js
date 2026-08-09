@@ -24,6 +24,7 @@ const config = (env) => ({
     extensions: [".ts", ".tsx", ".js", ".json"],
     fallback: {
       buffer: require.resolve("buffer/"),
+      process: require.resolve("process/browser.js"),
       events: require.resolve("events/"),
       stream: require.resolve("stream-browserify"),
       url: require.resolve("url"),
@@ -79,7 +80,10 @@ const config = (env) => ({
   plugins: [
     new CompressionPlugin(),
     
-    new webpack.ProvidePlugin({ Buffer: ["buffer", "Buffer"] }),
+    new webpack.ProvidePlugin({
+      Buffer: ["buffer", "Buffer"],
+      process: "process/browser.js",
+    }),
     new webpack.DefinePlugin({
       "process.env.NODE_ENV": JSON.stringify(env.dev ? "development" : "production"),
     }),

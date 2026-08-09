@@ -1,0 +1,31 @@
+services:
+  web-wallet:
+    image: "${WEB_WALLET_IMAGE:-web-wallet:latest}"
+    build:
+      context: ..
+    restart: unless-stopped
+    env_file:
+      - "${WEB_WALLET_ENV_FILE:-.env}"
+    ports:
+      # Keep this on the VM's Tailscale address. The host firewall separately
+      # restricts the published port to the public reverse proxy.
+      - "${TAILSCALE_BIND_IP:?set TAILSCALE_BIND_IP}:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 100
+    mem_limit: 512m
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

@@ -1,16 +1,18 @@
-FROM node:20-alpine AS BUILD_IMAGE
+FROM node:24-bookworm-slim AS BUILD_IMAGE
 
 ARG CUSTOM_MODULES="default"
 
 WORKDIR /app
 
-RUN apk update && apk add git
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
 
 COPY  ./*.json ./yarn.lock ./
 
 COPY patches ./patches
 
-RUN yarn install --frozen-lockfile --production
+RUN yarn install --frozen-lockfile
 
 RUN yarn postinstall
 
@@ -20,7 +22,7 @@ COPY ./*.js ./
 RUN CUSTOM_MODULES=${CUSTOM_MODULES} yarn build:node && yarn build:files && yarn build:bundler
 
 
-FROM gcr.io/distroless/nodejs20-debian11
+FROM gcr.io/distroless/nodejs24-debian12
 
 ARG CUSTOM_MODULES="default"
 
@@ -42,4 +44,4 @@ ARG COMMITHASH
 ENV BUILDTIME ${BUILDTIME}
 ENV COMMITHASH ${COMMITHASH}
 
-CMD ["-r", "./build/server/tracing.js", "./build/server/server.js"]
+CMD ["./build/server/server.js"]
