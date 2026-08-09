@@ -8,9 +8,6 @@ import Header from "components/header"
 import TransactionList from "components/transactions/list"
 import { gql } from "@apollo/client"
 
-import { initializeApp } from "firebase/app"
-import { getMessaging, getToken, onMessage } from "firebase/messaging"
-
 import {
   useDeviceNotificationTokenCreateMutation,
 } from "graphql/generated"
@@ -74,48 +71,54 @@ const Home: NoPropsFCT = () => {
   }, [pushToken, isAuthenticated])
 
   useEffect(() => {
-    if(typeof navigator !== 'undefined') {
-      const app = initializeApp(firebaseConfig)
-      const messaging = getMessaging(app)
+    if(
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator &&
+      "PushManager" in window
+    ) {
+      let unsubscribe: (() => void) | undefined
 
-      onMessage(messaging, function(payload) {
-        console.log(
-          "[firebase-messaging-sw.js] Received foreground message ",
-          payload,
-        );
+      Promise.all([import("firebase/app"), import("firebase/messaging")]).then(
+        ([{ initializeApp }, { getMessaging, getToken, onMessage }]) => {
+          const app = initializeApp(firebaseConfig)
+          const messaging = getMessaging(app)
+
+          unsubscribe = onMessage(messaging, function(payload) {
+            console.log(
+              "[firebase-messaging-sw.js] Received foreground message ",
+              payload,
+            );
+          })
+
+          const getPushToken = () => {
+            getToken(
+              messaging,
+              {
+                vapidKey: "BJ8Il2h_dadKP74G6fkavY_HABuojg0mmDJdKszQYIvI2Da35NZRHX5esj3wRs5QYx0HLtjIhwB6_tjfno9GP5g",
+              }
+            )
+            .then((currentToken) => {
+              if (currentToken) {
+                setPushToken(currentToken)
+              } else {
+                Notification.requestPermission().then((permission) => {
+                  if (permission === 'granted') {
+                    getPushToken()
+                  }
+                })
+              }
+            }).catch((err) => {
+              console.log('An error occurred while retrieving token. ', err)
+            })
+          }
+
+          getPushToken()
+        },
+      ).catch((err) => {
+        console.log("Unable to initialize push notifications. ", err)
       })
 
-      const getPushToken = () => {
-        getToken(
-          messaging, 
-          {
-            vapidKey: "BJ8Il2h_dadKP74G6fkavY_HABuojg0mmDJdKszQYIvI2Da35NZRHX5esj3wRs5QYx0HLtjIhwB6_tjfno9GP5g",
-          }
-        )
-        .then((currentToken) => {
-          if (currentToken) {
-            console.log('i have tokenz!', currentToken)
-            // Send the token to your server and update the UI if necessary
-            // ...
-            setPushToken(currentToken)
-          } else {
-            Notification.requestPermission().then((permission) => {
-              if (permission === 'granted') {
-                console.log('Notification permission granted.');
-                getPushToken()
-                
-              } else {
-                console.log('Unable to get permission to notify.');
-              }
-            });
-          }
-        }).catch((err) => {
-          console.log('An error occurred while retrieving token. ', err);
-          // ...
-        })
-      }
-
-      getPushToken()
+      return () => unsubscribe?.()
     }
   }, [isAuthenticated])
 

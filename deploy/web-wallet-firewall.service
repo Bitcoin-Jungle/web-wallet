@@ -1,0 +1,13 @@
+[Unit]
+Description=Restrict web wallet container traffic to the public reverse proxy
+After=docker.service tailscaled.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# 100.64.0.2 is the Tailscale address of the public reverse proxy.
+ExecStart=/bin/sh -c '/usr/sbin/iptables -C DOCKER-USER -p tcp --dport 3000 ! -s 100.64.0.2 -j DROP 2>/dev/null || /usr/sbin/iptables -I DOCKER-USER 1 -p tcp --dport 3000 ! -s 100.64.0.2 -j DROP'
+
+[Install]
+WantedBy=multi-user.target
